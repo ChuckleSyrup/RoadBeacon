@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import com.roadbeacon.app.model.ScrollSpeed
+import com.roadbeacon.app.model.SpeedScale
 import com.roadbeacon.app.model.TextSizeOption
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -112,13 +112,13 @@ private object DotMatrixFont5x7 {
 fun LedDotMatrixCanvas(
     text: String,
     color: Color,
-    scrollSpeed: ScrollSpeed,
+    scrollSpeedLevel: Float,
     textSize: TextSizeOption,
     modifier: Modifier = Modifier
 ) {
     val columns = remember(text) { DotMatrixFont5x7.buildColumns(text) }
     val density = LocalDensity.current
-    val speedPxPerSec = with(density) { scrollSpeed.dpPerSecond * density.density }
+    val speedPxPerSec = with(density) { SpeedScale.scrollDpPerSecond(scrollSpeedLevel) * density.density }
 
     var scrollOffsetPx by remember(text) { mutableFloatStateOf(0f) }
 

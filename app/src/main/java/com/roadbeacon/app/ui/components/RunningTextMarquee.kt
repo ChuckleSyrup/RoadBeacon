@@ -20,19 +20,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
-import com.roadbeacon.app.model.ScrollSpeed
+import com.roadbeacon.app.model.SpeedScale
 import com.roadbeacon.app.model.TextSizeOption
 import kotlin.math.roundToInt
 
 /**
  * High-contrast scrolling running-text display supporting both ultra-bold sans-serif
- * typography and an LED dot-matrix billboard toggle.
+ * typography and an LED dot-matrix billboard toggle with continuous speed slider control.
  */
 @Composable
 fun RunningTextMarquee(
     text: String,
     color: Color,
-    scrollSpeed: ScrollSpeed,
+    scrollSpeedLevel: Float,
     textSize: TextSizeOption,
     ledDotMatrixStyle: Boolean,
     modifier: Modifier = Modifier
@@ -43,7 +43,7 @@ fun RunningTextMarquee(
         LedDotMatrixCanvas(
             text = displayText,
             color = color,
-            scrollSpeed = scrollSpeed,
+            scrollSpeedLevel = scrollSpeedLevel,
             textSize = textSize,
             modifier = modifier
         )
@@ -51,7 +51,7 @@ fun RunningTextMarquee(
         BoldSansMarquee(
             text = displayText,
             color = color,
-            scrollSpeed = scrollSpeed,
+            scrollSpeedLevel = scrollSpeedLevel,
             textSize = textSize,
             modifier = modifier
         )
@@ -62,12 +62,12 @@ fun RunningTextMarquee(
 private fun BoldSansMarquee(
     text: String,
     color: Color,
-    scrollSpeed: ScrollSpeed,
+    scrollSpeedLevel: Float,
     textSize: TextSizeOption,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val speedPxPerSec = with(density) { scrollSpeed.dpPerSecond * density.density }
+    val speedPxPerSec = with(density) { SpeedScale.scrollDpPerSecond(scrollSpeedLevel) * density.density }
     val gapPx = with(density) { 88f * density.density }
 
     var scrollOffsetPx by remember(text) { mutableFloatStateOf(0f) }

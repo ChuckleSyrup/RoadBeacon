@@ -17,31 +17,30 @@ import com.roadbeacon.app.engine.BeaconPatternEngine
 import com.roadbeacon.app.engine.BeaconStep
 import com.roadbeacon.app.model.BeaconColors
 import com.roadbeacon.app.model.BeaconMode
-import com.roadbeacon.app.model.FlashSpeed
 import kotlinx.coroutines.delay
 
 @Composable
 fun rememberActiveBeaconStep(
     mode: BeaconMode,
-    speed: FlashSpeed,
+    speedLevel: Float,
     active: Boolean
 ): BeaconStep {
-    var currentStep by remember(mode, speed, active) {
+    var currentStep by remember(mode, speedLevel, active) {
         mutableStateOf(
             if (active) {
-                BeaconPatternEngine.patternFor(mode, speed).first()
+                BeaconPatternEngine.patternFor(mode, speedLevel).first()
             } else {
                 BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, 100L)
             }
         )
     }
 
-    LaunchedEffect(mode, speed, active) {
+    LaunchedEffect(mode, speedLevel, active) {
         if (!active) {
             currentStep = BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, 100L)
             return@LaunchedEffect
         }
-        val pattern = BeaconPatternEngine.patternFor(mode, speed)
+        val pattern = BeaconPatternEngine.patternFor(mode, speedLevel)
         var index = 0
         while (true) {
             val step = pattern[index]
@@ -56,7 +55,7 @@ fun rememberActiveBeaconStep(
 
 /**
  * Full-screen flashing beacon light. Splits top/bottom seamlessly so dual-color
- * alternating patterns resemble an authentic emergency lightbar.
+ * alternating patterns (Red/Orange, Police Red/Blue) resemble an emergency lightbar.
  */
 @Composable
 fun BeaconFullScreenDisplay(

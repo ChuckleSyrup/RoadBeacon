@@ -56,9 +56,9 @@ class MainActivity : ComponentActivity() {
                     applyBrightnessBoost(uiState.shouldBoostBrightness)
                 }
 
-                // Landscape orientation lock
-                LaunchedEffect(uiState.isLandscapeLocked) {
-                    applyLandscapeLock(uiState.isLandscapeLocked)
+                // Automatic orientation: landscape by default in fullscreen, portrait in main menu
+                LaunchedEffect(uiState.shouldUseLandscape) {
+                    applyOrientation(useLandscape = uiState.shouldUseLandscape)
                 }
 
                 // Immersive system bars when active & HUD hidden (or screen locked)
@@ -155,11 +155,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun applyLandscapeLock(lockLandscape: Boolean) {
-        val target = if (lockLandscape) {
+    private fun applyOrientation(useLandscape: Boolean) {
+        val target = if (useLandscape) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         } else {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
         if (requestedOrientation != target) {
             requestedOrientation = target

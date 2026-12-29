@@ -1,9 +1,12 @@
 package com.roadbeacon.app.model
 
+import kotlin.math.pow
+
 object BeaconColors {
     const val BLACK: Long = 0xFF000000
     const val SAFETY_RED: Long = 0xFFFF1717
     const val TRAFFIC_AMBER: Long = 0xFFFF8C00
+    const val POLICE_BLUE: Long = 0xFF0066FF
     const val STROBE_WHITE: Long = 0xFFFFFFFF
     const val NEON_YELLOW: Long = 0xFFFFEA00
     const val NEON_GREEN: Long = 0xFF00E676
@@ -25,6 +28,12 @@ enum class BeaconMode(
         shortLabel = "ORANGE",
         accentColorArgb = BeaconColors.TRAFFIC_AMBER
     ),
+    BLUE_STROBE(
+        label = "Blue Strobe",
+        shortLabel = "BLUE",
+        accentColorArgb = BeaconColors.POLICE_BLUE,
+        isStrobe = true
+    ),
     WHITE_STROBE(
         label = "White Strobe",
         shortLabel = "STROBE",
@@ -35,6 +44,12 @@ enum class BeaconMode(
         label = "Red / Orange Alt",
         shortLabel = "RED+ORG",
         accentColorArgb = BeaconColors.TRAFFIC_AMBER
+    ),
+    POLICE_RED_BLUE(
+        label = "Police Red / Blue",
+        shortLabel = "POLICE",
+        accentColorArgb = BeaconColors.POLICE_BLUE,
+        isStrobe = true
     ),
     SOS(
         label = "SOS Signal",
@@ -48,31 +63,43 @@ enum class BeaconMode(
     }
 }
 
-enum class FlashSpeed(
-    val label: String,
-    val durationMultiplier: Float
-) {
-    SLOW("Slow", 1.6f),
-    MEDIUM("Medium", 1.0f),
-    FAST("Fast", 0.55f);
+/**
+ * Continuous speed curve helpers for slider controls (0.0f = Very Slow, 1.0f = Very Fast).
+ */
+object SpeedScale {
+    const val DEFAULT_LEVEL: Float = 0.5f
 
-    companion object {
-        fun fromNameOrDefault(name: String?): FlashSpeed =
-            entries.firstOrNull { it.name == name } ?: MEDIUM
+    // Flash duration multiplier: 2.6x (Very Slow) -> ~0.88x..1.0x (Mid) -> 0.30x (Very Fast)
+    private const val FLASH_SLOWEST_MULTIPLIER = 2.6f
+    private const val FLASH_FASTEST_MULTIPLIER = 0.30f
+
+    // Text marquee speed in dp/sec: 45 dp/s (Very Slow) -> ~140 dp/s (Mid) -> 420 dp/s (Very Fast)
+    private const val SCROLL_SLOWEST_DP_PER_SEC = 45f
+    private const val SCROLL_FASTEST_DP_PER_SEC = 420f
+
+    fun clamp(level: Float): Float = level.coerceIn(0f, 1f)
+
+    fun flashDurationMultiplier(level: Float): Float {
+        val t = clamp(level).toDouble()
+        val ratio = (FLASH_FASTEST_MULTIPLIER / FLASH_SLOWEST_MULTIPLIER).toDouble()
+        return (FLASH_SLOWEST_MULTIPLIER * ratio.pow(t)).toFloat()
     }
-}
 
-enum class ScrollSpeed(
-    val label: String,
-    val dpPerSecond: Float
-) {
-    SLOW("Slow", 90f),
-    MEDIUM("Medium", 165f),
-    FAST("Fast", 265f);
+    fun scrollDpPerSecond(level: Float): Float {
+        val t = clamp(level).toDouble()
+        val ratio = (SCROLL_FASTEST_DP_PER_SEC / SCROLL_SLOWEST_DP_PER_SEC).toDouble()
+        return (SCROLL_SLOWEST_DP_PER_SEC * ratio.pow(t)).toFloat()
+    }
 
-    companion object {
-        fun fromNameOrDefault(name: String?): ScrollSpeed =
-            entries.firstOrNull { it.name == name } ?: MEDIUM
+    fun labelFor(level: Float): String {
+        val clamped = clamp(level)
+        return when {
+            clamped < 0.2f -> "Very Slow"
+            clamped < 0.4f -> "Slow"
+            clamped < 0.6f -> "Medium"
+            clamped < 0.8f -> "Fast"
+            else -> "Very Fast"
+        }
     }
 }
 
@@ -187,10 +214,10 @@ object PresetManager {
 
 data class PersistedSettings(
     val beaconMode: BeaconMode = BeaconMode.RED_FLASH,
-    val flashSpeed: FlashSpeed = FlashSpeed.MEDIUM,
+    val flashSpeedLevel: Float = SpeedScale.DEFAULT_LEVEL,
     val runningText: String = DefaultPresets.INITIAL.first(),
     val presets: List<String> = DefaultPresets.INITIAL,
-    val scrollSpeed: ScrollSpeed = ScrollSpeed.MEDIUM,
+    val scrollSpeedLevel: Float = SpeedScale.DEFAULT_LEVEL,
     val textColor: TextColorOption = TextColorOption.AMBER,
     val textSize: TextSizeOption = TextSizeOption.LARGE,
     val ledDotMatrixStyle: Boolean = false,

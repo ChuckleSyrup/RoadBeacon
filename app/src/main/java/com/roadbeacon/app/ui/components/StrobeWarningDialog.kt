@@ -40,7 +40,7 @@ fun StrobeWarningDialog(
         },
         text = {
             Text(
-                text = "White Strobe flashes rapidly at high brightness. Rapidly flashing lights can trigger seizures in people with photosensitive epilepsy and cause temporary glare at close range.\n\nThis notice is only shown once.",
+                text = "Strobe modes (White, Blue, and Police Red/Blue) flash rapidly at high brightness. Rapidly flashing lights can trigger seizures in people with photosensitive epilepsy and cause temporary glare at close range.\n\nThis notice is only shown once.",
                 color = RoadBeaconPalette.TextSecondary
             )
         },

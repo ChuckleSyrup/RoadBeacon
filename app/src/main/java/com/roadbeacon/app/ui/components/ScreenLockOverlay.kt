@@ -1,35 +1,37 @@
 package com.roadbeacon.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,9 +42,11 @@ import com.roadbeacon.app.ui.theme.RoadBeaconPalette
 import kotlinx.coroutines.delay
 
 /**
- * Full-screen accidental-touch guard for wet/gloved/propped roadside use.
- * Consumes all screen taps and unlocks only when the lock pill is held for 1.5 seconds.
- * Physical Volume-button whistle triggers remain active through MainActivity.dispatchKeyEvent.
+ * Non-obstructing accidental-touch guard for fullscreen lights and running text.
+ * Keeps a minimal translucent lock icon tucked in the top-right corner so center
+ * fullscreen text stays 100% unobstructed; tapping anywhere briefly reveals a
+ * compact corner hint, and holding the corner lock for 1.5s unlocks.
+ * Physical Volume-button whistle triggers remain active via MainActivity.dispatchKeyEvent.
  */
 @Composable
 fun ScreenLockOverlay(
@@ -53,6 +57,17 @@ fun ScreenLockOverlay(
 ) {
     var isHoldingUnlock by remember { mutableStateOf(false) }
     var unlockProgress by remember { mutableFloatStateOf(0f) }
+    var hintPulseCounter by remember { mutableIntStateOf(0) }
+    var showCornerHint by remember { mutableStateOf(false) }
+
+    // Brief non-obstructing corner hint when user taps elsewhere on the locked screen
+    LaunchedEffect(hintPulseCounter) {
+        if (hintPulseCounter > 0) {
+            showCornerHint = true
+            delay(1_800L)
+            showCornerHint = false
+        }
+    }
 
     LaunchedEffect(isHoldingUnlock) {
         if (!isHoldingUnlock) {
@@ -70,25 +85,38 @@ fun ScreenLockOverlay(
         onUnlock()
     }
 
+    val badgeAlpha by animateFloatAsState(
+        targetValue = when {
+            isHoldingUnlock -> 0.95f
+            showCornerHint || isWhistleBlowing -> 0.85f
+            else -> 0.34f
+        },
+        label = "lockBadgeAlpha"
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            // Consume all taps across the screen so accidental touches never stop the beacon
+            // Consume all taps across the screen so accidental touches never stop the display
             .pointerInput(Unit) {
-                detectTapGestures(onTap = {})
-            },
-        contentAlignment = Alignment.BottomCenter
+                detectTapGestures(onTap = { hintPulseCounter++ })
+            }
     ) {
-        Column(
+        // Minimal top-right corner lock badge that never blocks center running text
+        Row(
             modifier = Modifier
-                .navigationBarsPadding()
-                .padding(bottom = 24.dp, start = 24.dp, end = 24.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.Black.copy(alpha = 0.78f))
+                .align(Alignment.TopEnd)
+                .padding(top = 10.dp, end = 12.dp)
+                .alpha(badgeAlpha)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color.Black.copy(alpha = 0.72f))
                 .border(
                     width = 1.dp,
-                    color = if (isWhistleBlowing) RoadBeaconPalette.TrafficAmber else Color.White.copy(alpha = 0.28f),
-                    shape = RoundedCornerShape(20.dp)
+                    color = when {
+                        isHoldingUnlock || isWhistleBlowing -> RoadBeaconPalette.TrafficAmber
+                        else -> Color.White.copy(alpha = 0.28f)
+                    },
+                    shape = RoundedCornerShape(999.dp)
                 )
                 .pointerInput(Unit) {
                     detectTapGestures(
@@ -102,46 +130,51 @@ fun ScreenLockOverlay(
                         }
                     )
                 }
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(
+                visible = isHoldingUnlock || showCornerHint || isWhistleBlowing,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = when {
+                            isHoldingUnlock -> "HOLD..."
+                            isWhistleBlowing -> "WHISTLE"
+                            volumeButtonWhistleEnabled -> "HOLD LOCK 1.5s • VOL=WHISTLE"
+                            else -> "HOLD LOCK 1.5s"
+                        },
+                        color = if (isHoldingUnlock || isWhistleBlowing) RoadBeaconPalette.TrafficAmber else Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (unlockProgress > 0f) {
+                    CircularProgressIndicator(
+                        progress = { unlockProgress },
+                        modifier = Modifier.size(26.dp),
+                        strokeWidth = 2.5.dp,
+                        color = RoadBeaconPalette.TrafficAmber,
+                        trackColor = Color.White.copy(alpha = 0.2f)
+                    )
+                }
                 Icon(
                     imageVector = Icons.Rounded.Lock,
-                    contentDescription = "Screen Locked",
-                    tint = RoadBeaconPalette.TrafficAmber,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (isHoldingUnlock) "KEEP HOLDING TO UNLOCK..." else "SCREEN LOCKED • HOLD 1.5s",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp
-                )
-            }
-
-            if (volumeButtonWhistleEnabled) {
-                Text(
-                    text = if (isWhistleBlowing) "WHISTLE ACTIVE (VOLUME KEY)" else "Volume buttons still trigger whistle",
-                    color = if (isWhistleBlowing) RoadBeaconPalette.TrafficAmber else Color.White.copy(alpha = 0.7f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            if (unlockProgress > 0f) {
-                Spacer(modifier = Modifier.height(2.dp))
-                LinearProgressIndicator(
-                    progress = { unlockProgress },
-                    modifier = Modifier
-                        .fillMaxWidth(0.75f)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                    color = RoadBeaconPalette.TrafficAmber,
-                    trackColor = Color.White.copy(alpha = 0.2f)
+                    contentDescription = "Hold 1.5 seconds to unlock screen",
+                    tint = if (isHoldingUnlock || isWhistleBlowing) RoadBeaconPalette.TrafficAmber else Color.White,
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }

@@ -45,14 +45,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.roadbeacon.app.model.BeaconColors
 import com.roadbeacon.app.model.BeaconMode
-import com.roadbeacon.app.model.FlashSpeed
 import com.roadbeacon.app.state.ControlSheetTab
 import com.roadbeacon.app.state.RoadBeaconUiState
 import com.roadbeacon.app.state.RoadBeaconViewModel
@@ -61,6 +62,7 @@ import com.roadbeacon.app.ui.components.BeaconFullScreenDisplay
 import com.roadbeacon.app.ui.components.ControlDrawerSheet
 import com.roadbeacon.app.ui.components.RunningTextMarquee
 import com.roadbeacon.app.ui.components.ScreenLockOverlay
+import com.roadbeacon.app.ui.components.SpeedSliderControl
 import com.roadbeacon.app.ui.components.StrobeWarningDialog
 import com.roadbeacon.app.ui.components.WhistleButtonBar
 import com.roadbeacon.app.ui.components.rememberActiveBeaconStep
@@ -98,14 +100,14 @@ fun RoadBeaconScreen(
                 onDismiss = viewModel::closeControlSheet,
                 onToggleBeacon = viewModel::toggleBeacon,
                 onSelectBeaconMode = viewModel::selectBeaconMode,
-                onSelectFlashSpeed = viewModel::setFlashSpeed,
+                onSetFlashSpeedLevel = viewModel::setFlashSpeedLevel,
                 onToggleRunningText = viewModel::toggleRunningText,
                 onSetRunningText = viewModel::setRunningText,
                 onAddPreset = viewModel::addPreset,
                 onUpdatePreset = viewModel::updatePreset,
                 onRemovePreset = viewModel::removePreset,
                 onResetPresets = viewModel::resetPresetsToDefault,
-                onSetScrollSpeed = viewModel::setScrollSpeed,
+                onSetScrollSpeedLevel = viewModel::setScrollSpeedLevel,
                 onSetTextColor = viewModel::setTextColor,
                 onSetTextSize = viewModel::setTextSize,
                 onSetLedDotMatrix = viewModel::setLedDotMatrixStyle,
@@ -113,7 +115,7 @@ fun RoadBeaconScreen(
                 onSetAutoMaxVolume = viewModel::setAutoMaxVolume,
                 onSetVolumeButtonTrigger = viewModel::setVolumeButtonTrigger,
                 onSetAutoMaxBrightness = viewModel::setAutoMaxBrightness,
-                onToggleLandscapeLock = viewModel::toggleLandscapeLock
+                onToggleFullscreenOrientation = viewModel::toggleFullscreenOrientation
             )
         }
 
@@ -141,7 +143,7 @@ private fun StandbyReadyScreen(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        // Header bar
+        // Header bar (Main menu stays cleanly in Portrait)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -165,7 +167,7 @@ private fun StandbyReadyScreen(
                     )
                 }
                 Text(
-                    text = "READY • TAP ANY SIGNAL TO START",
+                    text = "READY • FULLSCREEN OPENS IN LANDSCAPE",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp,
@@ -173,20 +175,12 @@ private fun StandbyReadyScreen(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeaderActionButton(
-                    icon = Icons.Rounded.ScreenRotation,
-                    contentDescription = "Toggle Landscape Lock",
-                    highlighted = uiState.isLandscapeLocked,
-                    onClick = viewModel::toggleLandscapeLock
-                )
-                HeaderActionButton(
-                    icon = Icons.Rounded.Tune,
-                    contentDescription = "Open Settings",
-                    highlighted = false,
-                    onClick = { viewModel.openControlSheet(ControlSheetTab.SAFETY) }
-                )
-            }
+            HeaderActionButton(
+                icon = Icons.Rounded.Tune,
+                contentDescription = "Open Settings",
+                highlighted = false,
+                onClick = { viewModel.openControlSheet(ControlSheetTab.SAFETY) }
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -210,52 +204,23 @@ private fun StandbyReadyScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.FlashOn,
-                                contentDescription = null,
-                                tint = RoadBeaconPalette.TrafficAmber,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "FLASHING BEACON",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp,
-                                letterSpacing = 1.sp
-                            )
-                        }
-                        // Quick flash speed pills
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            FlashSpeed.entries.forEach { speed ->
-                                val selected = settings.flashSpeed == speed
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            if (selected) RoadBeaconPalette.TrafficAmber
-                                            else RoadBeaconPalette.SurfaceElevated
-                                        )
-                                        .clickable { viewModel.setFlashSpeed(speed) }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = speed.label.uppercase(),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selected) Color.Black else RoadBeaconPalette.TextSecondary
-                                    )
-                                }
-                            }
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.FlashOn,
+                            contentDescription = null,
+                            tint = RoadBeaconPalette.TrafficAmber,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "FLASHING BEACON",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                            letterSpacing = 1.sp
+                        )
                     }
 
-                    // Primary 3 modes row: RED, ORANGE, STROBE
+                    // Row 1: RED, ORANGE, BLUE STROBE
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -271,28 +236,71 @@ private fun StandbyReadyScreen(
                             modifier = Modifier.weight(1f)
                         )
                         BeaconLaunchTile(
-                            mode = BeaconMode.WHITE_STROBE,
-                            onClick = { viewModel.startBeacon(BeaconMode.WHITE_STROBE) },
+                            mode = BeaconMode.BLUE_STROBE,
+                            onClick = { viewModel.startBeacon(BeaconMode.BLUE_STROBE) },
                             modifier = Modifier.weight(1f)
                         )
                     }
 
-                    // Secondary modes row: RED+ORANGE ALT, SOS
+                    // Row 2: WHITE STROBE, RED+ORANGE, POLICE RED/BLUE
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         BeaconLaunchTile(
+                            mode = BeaconMode.WHITE_STROBE,
+                            onClick = { viewModel.startBeacon(BeaconMode.WHITE_STROBE) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        BeaconLaunchTile(
                             mode = BeaconMode.RED_ORANGE_ALT,
+                            secondaryAccent = Color(BeaconColors.SAFETY_RED),
                             onClick = { viewModel.startBeacon(BeaconMode.RED_ORANGE_ALT) },
                             modifier = Modifier.weight(1f)
                         )
                         BeaconLaunchTile(
-                            mode = BeaconMode.SOS,
-                            onClick = { viewModel.startBeacon(BeaconMode.SOS) },
+                            mode = BeaconMode.POLICE_RED_BLUE,
+                            secondaryAccent = Color(BeaconColors.SAFETY_RED),
+                            onClick = { viewModel.startBeacon(BeaconMode.POLICE_RED_BLUE) },
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    // Row 3: Wide SOS Emergency Beacon button
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(RoadBeaconPalette.SafetyRed.copy(alpha = 0.16f))
+                            .border(1.5.dp, RoadBeaconPalette.SafetyRed.copy(alpha = 0.85f), RoundedCornerShape(14.dp))
+                            .clickable { viewModel.startBeacon(BeaconMode.SOS) }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(RoadBeaconPalette.SafetyRed)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "SOS MORSE SIGNAL",
+                            fontWeight = FontWeight.Black,
+                            fontSize = 13.sp,
+                            letterSpacing = 1.sp,
+                            color = Color.White
+                        )
+                    }
+
+                    // Smooth Very Slow -> Very Fast flash speed slider
+                    SpeedSliderControl(
+                        title = "Flash Speed",
+                        speedLevel = settings.flashSpeedLevel,
+                        onSpeedChange = viewModel::setFlashSpeedLevel
+                    )
                 }
             }
 
@@ -395,6 +403,13 @@ private fun StandbyReadyScreen(
                         }
                     }
 
+                    // Smooth Very Slow -> Very Fast text scroll speed slider
+                    SpeedSliderControl(
+                        title = "Text Scroll Speed",
+                        speedLevel = settings.scrollSpeedLevel,
+                        onSpeedChange = viewModel::setScrollSpeedLevel
+                    )
+
                     // 1-Tap Launch buttons: Text Only vs Composable Lights + Text
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -466,7 +481,7 @@ private fun ActiveBeaconStage(
     val settings = uiState.settings
     val beaconStep = rememberActiveBeaconStep(
         mode = settings.beaconMode,
-        speed = settings.flashSpeed,
+        speedLevel = settings.flashSpeedLevel,
         active = uiState.isBeaconActive
     )
 
@@ -486,7 +501,7 @@ private fun ActiveBeaconStage(
                     RunningTextMarquee(
                         text = settings.runningText,
                         color = Color(settings.textColor.argb),
-                        scrollSpeed = settings.scrollSpeed,
+                        scrollSpeedLevel = settings.scrollSpeedLevel,
                         textSize = settings.textSize,
                         ledDotMatrixStyle = settings.ledDotMatrixStyle
                     )
@@ -501,7 +516,7 @@ private fun ActiveBeaconStage(
                 RunningTextMarquee(
                     text = settings.runningText,
                     color = Color(settings.textColor.argb),
-                    scrollSpeed = settings.scrollSpeed,
+                    scrollSpeedLevel = settings.scrollSpeedLevel,
                     textSize = settings.textSize,
                     ledDotMatrixStyle = settings.ledDotMatrixStyle
                 )
@@ -546,11 +561,11 @@ private fun ActiveBeaconStage(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = viewModel::toggleLandscapeLock) {
+                        IconButton(onClick = viewModel::toggleFullscreenOrientation) {
                             Icon(
                                 imageVector = Icons.Rounded.ScreenRotation,
-                                contentDescription = "Toggle Landscape Lock",
-                                tint = if (uiState.isLandscapeLocked) RoadBeaconPalette.TrafficAmber else Color.White
+                                contentDescription = "Toggle Landscape / Portrait",
+                                tint = if (uiState.isFullscreenLandscape) RoadBeaconPalette.TrafficAmber else Color.White
                             )
                         }
                         IconButton(onClick = viewModel::engageScreenLock) {
@@ -563,7 +578,7 @@ private fun ActiveBeaconStage(
                         IconButton(onClick = viewModel::stopAllVisuals) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Return to Standby",
+                                contentDescription = "Return to Main Menu",
                                 tint = RoadBeaconPalette.SafetyRed
                             )
                         }
@@ -639,7 +654,7 @@ private fun ActiveBeaconStage(
             }
         }
 
-        // Screen Lock Overlay (blocks accidental touches; physical Volume button whistle stays active)
+        // Minimal non-obstructing top-right Screen Lock overlay
         if (uiState.isScreenLocked) {
             ScreenLockOverlay(
                 volumeButtonWhistleEnabled = settings.volumeButtonTrigger,
@@ -654,7 +669,8 @@ private fun ActiveBeaconStage(
 private fun BeaconLaunchTile(
     mode: BeaconMode,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    secondaryAccent: Color? = null
 ) {
     val accent = Color(mode.accentColorArgb)
     Column(
@@ -668,12 +684,21 @@ private fun BeaconLaunchTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(16.dp)
-                .clip(CircleShape)
-                .background(accent)
-        )
+        if (secondaryAccent != null) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(secondaryAccent, accent)))
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+            )
+        }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = mode.shortLabel,

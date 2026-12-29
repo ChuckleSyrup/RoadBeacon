@@ -5,14 +5,14 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.roadbeacon.app.model.BeaconMode
 import com.roadbeacon.app.model.DefaultPresets
-import com.roadbeacon.app.model.FlashSpeed
 import com.roadbeacon.app.model.PersistedSettings
 import com.roadbeacon.app.model.PresetManager
-import com.roadbeacon.app.model.ScrollSpeed
+import com.roadbeacon.app.model.SpeedScale
 import com.roadbeacon.app.model.TextColorOption
 import com.roadbeacon.app.model.TextSizeOption
 import com.roadbeacon.app.model.WhistleProfile
@@ -27,10 +27,10 @@ class PreferencesRepository(private val context: Context) {
 
     private object Keys {
         val BEACON_MODE = stringPreferencesKey("beacon_mode")
-        val FLASH_SPEED = stringPreferencesKey("flash_speed")
+        val FLASH_SPEED_LEVEL = floatPreferencesKey("flash_speed_level")
         val RUNNING_TEXT = stringPreferencesKey("running_text")
         val PRESETS = stringPreferencesKey("presets")
-        val SCROLL_SPEED = stringPreferencesKey("scroll_speed")
+        val SCROLL_SPEED_LEVEL = floatPreferencesKey("scroll_speed_level")
         val TEXT_COLOR = stringPreferencesKey("text_color")
         val TEXT_SIZE = stringPreferencesKey("text_size")
         val LED_DOT_MATRIX = booleanPreferencesKey("led_dot_matrix")
@@ -44,11 +44,11 @@ class PreferencesRepository(private val context: Context) {
     val settingsFlow: Flow<PersistedSettings> = context.roadBeaconDataStore.data.map { prefs ->
         PersistedSettings(
             beaconMode = BeaconMode.fromNameOrDefault(prefs[Keys.BEACON_MODE]),
-            flashSpeed = FlashSpeed.fromNameOrDefault(prefs[Keys.FLASH_SPEED]),
+            flashSpeedLevel = SpeedScale.clamp(prefs[Keys.FLASH_SPEED_LEVEL] ?: SpeedScale.DEFAULT_LEVEL),
             runningText = prefs[Keys.RUNNING_TEXT]?.takeIf { it.isNotBlank() }
                 ?: DefaultPresets.INITIAL.first(),
             presets = PresetManager.decode(prefs[Keys.PRESETS]),
-            scrollSpeed = ScrollSpeed.fromNameOrDefault(prefs[Keys.SCROLL_SPEED]),
+            scrollSpeedLevel = SpeedScale.clamp(prefs[Keys.SCROLL_SPEED_LEVEL] ?: SpeedScale.DEFAULT_LEVEL),
             textColor = TextColorOption.fromNameOrDefault(prefs[Keys.TEXT_COLOR]),
             textSize = TextSizeOption.fromNameOrDefault(prefs[Keys.TEXT_SIZE]),
             ledDotMatrixStyle = prefs[Keys.LED_DOT_MATRIX] ?: false,
@@ -64,8 +64,8 @@ class PreferencesRepository(private val context: Context) {
         context.roadBeaconDataStore.edit { it[Keys.BEACON_MODE] = mode.name }
     }
 
-    suspend fun setFlashSpeed(speed: FlashSpeed) {
-        context.roadBeaconDataStore.edit { it[Keys.FLASH_SPEED] = speed.name }
+    suspend fun setFlashSpeedLevel(level: Float) {
+        context.roadBeaconDataStore.edit { it[Keys.FLASH_SPEED_LEVEL] = SpeedScale.clamp(level) }
     }
 
     suspend fun setRunningText(text: String) {
@@ -81,8 +81,8 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun setScrollSpeed(speed: ScrollSpeed) {
-        context.roadBeaconDataStore.edit { it[Keys.SCROLL_SPEED] = speed.name }
+    suspend fun setScrollSpeedLevel(level: Float) {
+        context.roadBeaconDataStore.edit { it[Keys.SCROLL_SPEED_LEVEL] = SpeedScale.clamp(level) }
     }
 
     suspend fun setTextColor(color: TextColorOption) {

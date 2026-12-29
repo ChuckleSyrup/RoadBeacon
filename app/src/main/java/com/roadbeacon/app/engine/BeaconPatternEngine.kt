@@ -2,7 +2,7 @@ package com.roadbeacon.app.engine
 
 import com.roadbeacon.app.model.BeaconColors
 import com.roadbeacon.app.model.BeaconMode
-import com.roadbeacon.app.model.FlashSpeed
+import com.roadbeacon.app.model.SpeedScale
 import kotlin.math.roundToLong
 
 data class BeaconStep(
@@ -16,14 +16,14 @@ data class BeaconStep(
 
 /**
  * Pure deterministic flashing-pattern generator for all RoadBeacon light modes.
- * Supports independent top/bottom zone colors so alternating patterns look like
- * real emergency lightbars in both full-screen and framed running-text layouts.
+ * Supports independent top/bottom zone colors and continuous slider speed scaling
+ * from Very Slow (0.0f) to Very Fast (1.0f).
  */
 object BeaconPatternEngine {
-    private const val MIN_STEP_MS = 45L
+    private const val MIN_STEP_MS = 35L
 
-    fun patternFor(mode: BeaconMode, speed: FlashSpeed): List<BeaconStep> {
-        val m = speed.durationMultiplier
+    fun patternFor(mode: BeaconMode, speedLevel: Float): List<BeaconStep> {
+        val m = SpeedScale.flashDurationMultiplier(speedLevel)
         fun scaled(baseMs: Long): Long = (baseMs * m).roundToLong().coerceAtLeast(MIN_STEP_MS)
 
         return when (mode) {
@@ -40,6 +40,16 @@ object BeaconPatternEngine {
                 BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(420))
             )
 
+            BeaconMode.BLUE_STROBE -> listOf(
+                // Crisp police-style rapid triple-pulse blue strobe
+                BeaconStep(BeaconColors.POLICE_BLUE, BeaconColors.POLICE_BLUE, scaled(65)),
+                BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(55)),
+                BeaconStep(BeaconColors.POLICE_BLUE, BeaconColors.POLICE_BLUE, scaled(65)),
+                BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(55)),
+                BeaconStep(BeaconColors.POLICE_BLUE, BeaconColors.POLICE_BLUE, scaled(75)),
+                BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(260))
+            )
+
             BeaconMode.WHITE_STROBE -> listOf(
                 BeaconStep(BeaconColors.STROBE_WHITE, BeaconColors.STROBE_WHITE, scaled(75)),
                 BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(115))
@@ -52,15 +62,27 @@ object BeaconPatternEngine {
                 BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(55))
             )
 
+            BeaconMode.POLICE_RED_BLUE -> listOf(
+                // Classic patrol lightbar: rapid double-flash Red/Blue alternating zones
+                BeaconStep(BeaconColors.SAFETY_RED, BeaconColors.POLICE_BLUE, scaled(75)),
+                BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(50)),
+                BeaconStep(BeaconColors.SAFETY_RED, BeaconColors.POLICE_BLUE, scaled(75)),
+                BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(70)),
+                BeaconStep(BeaconColors.POLICE_BLUE, BeaconColors.SAFETY_RED, scaled(75)),
+                BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(50)),
+                BeaconStep(BeaconColors.POLICE_BLUE, BeaconColors.SAFETY_RED, scaled(75)),
+                BeaconStep(BeaconColors.BLACK, BeaconColors.BLACK, scaled(70))
+            )
+
             BeaconMode.SOS -> buildSosPattern(scaled(150))
         }
     }
 
-    fun totalCycleDurationMs(mode: BeaconMode, speed: FlashSpeed): Long =
-        patternFor(mode, speed).sumOf { it.durationMs }
+    fun totalCycleDurationMs(mode: BeaconMode, speedLevel: Float): Long =
+        patternFor(mode, speedLevel).sumOf { it.durationMs }
 
-    fun frameAt(mode: BeaconMode, speed: FlashSpeed, elapsedMs: Long): BeaconStep {
-        val steps = patternFor(mode, speed)
+    fun frameAt(mode: BeaconMode, speedLevel: Float, elapsedMs: Long): BeaconStep {
+        val steps = patternFor(mode, speedLevel)
         val total = steps.sumOf { it.durationMs }.coerceAtLeast(1L)
         val offset = ((elapsedMs % total) + total) % total
         var cursor = 0L

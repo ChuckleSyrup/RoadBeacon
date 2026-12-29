@@ -40,6 +40,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
@@ -60,8 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.roadbeacon.app.model.BeaconMode
-import com.roadbeacon.app.model.FlashSpeed
-import com.roadbeacon.app.model.ScrollSpeed
+import com.roadbeacon.app.model.SpeedScale
 import com.roadbeacon.app.model.TextColorOption
 import com.roadbeacon.app.model.TextSizeOption
 import com.roadbeacon.app.model.WhistleProfile
@@ -78,14 +79,14 @@ fun ControlDrawerSheet(
     onDismiss: () -> Unit,
     onToggleBeacon: () -> Unit,
     onSelectBeaconMode: (BeaconMode) -> Unit,
-    onSelectFlashSpeed: (FlashSpeed) -> Unit,
+    onSetFlashSpeedLevel: (Float) -> Unit,
     onToggleRunningText: () -> Unit,
     onSetRunningText: (String) -> Unit,
     onAddPreset: (String) -> Unit,
     onUpdatePreset: (Int, String) -> Unit,
     onRemovePreset: (Int) -> Unit,
     onResetPresets: () -> Unit,
-    onSetScrollSpeed: (ScrollSpeed) -> Unit,
+    onSetScrollSpeedLevel: (Float) -> Unit,
     onSetTextColor: (TextColorOption) -> Unit,
     onSetTextSize: (TextSizeOption) -> Unit,
     onSetLedDotMatrix: (Boolean) -> Unit,
@@ -93,7 +94,7 @@ fun ControlDrawerSheet(
     onSetAutoMaxVolume: (Boolean) -> Unit,
     onSetVolumeButtonTrigger: (Boolean) -> Unit,
     onSetAutoMaxBrightness: (Boolean) -> Unit,
-    onToggleLandscapeLock: () -> Unit
+    onToggleFullscreenOrientation: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -157,7 +158,7 @@ fun ControlDrawerSheet(
                         uiState = uiState,
                         onToggleBeacon = onToggleBeacon,
                         onSelectMode = onSelectBeaconMode,
-                        onSelectSpeed = onSelectFlashSpeed
+                        onSetFlashSpeedLevel = onSetFlashSpeedLevel
                     )
 
                     ControlSheetTab.TEXT -> TextControlTab(
@@ -168,7 +169,7 @@ fun ControlDrawerSheet(
                         onUpdatePreset = onUpdatePreset,
                         onRemovePreset = onRemovePreset,
                         onResetPresets = onResetPresets,
-                        onSetScrollSpeed = onSetScrollSpeed,
+                        onSetScrollSpeedLevel = onSetScrollSpeedLevel,
                         onSetTextColor = onSetTextColor,
                         onSetTextSize = onSetTextSize,
                         onSetLedDotMatrix = onSetLedDotMatrix
@@ -184,7 +185,7 @@ fun ControlDrawerSheet(
                     ControlSheetTab.SAFETY -> SafetyControlTab(
                         uiState = uiState,
                         onSetAutoMaxBrightness = onSetAutoMaxBrightness,
-                        onToggleLandscapeLock = onToggleLandscapeLock
+                        onToggleFullscreenOrientation = onToggleFullscreenOrientation
                     )
                 }
             }
@@ -198,7 +199,7 @@ private fun LightsControlTab(
     uiState: RoadBeaconUiState,
     onToggleBeacon: () -> Unit,
     onSelectMode: (BeaconMode) -> Unit,
-    onSelectSpeed: (FlashSpeed) -> Unit
+    onSetFlashSpeedLevel: (Float) -> Unit
 ) {
     SettingToggleRow(
         title = "Flashing Beacon Active",
@@ -241,21 +242,11 @@ private fun LightsControlTab(
         }
     }
 
-    SectionLabel("Flash Speed")
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        FlashSpeed.entries.forEach { speed ->
-            val selected = uiState.settings.flashSpeed == speed
-            SelectablePill(
-                label = speed.label,
-                selected = selected,
-                onClick = { onSelectSpeed(speed) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
+    SpeedSliderControl(
+        title = "Flash Speed",
+        speedLevel = uiState.settings.flashSpeedLevel,
+        onSpeedChange = onSetFlashSpeedLevel
+    )
 }
 
 @Composable
@@ -267,7 +258,7 @@ private fun TextControlTab(
     onUpdatePreset: (Int, String) -> Unit,
     onRemovePreset: (Int) -> Unit,
     onResetPresets: () -> Unit,
-    onSetScrollSpeed: (ScrollSpeed) -> Unit,
+    onSetScrollSpeedLevel: (Float) -> Unit,
     onSetTextColor: (TextColorOption) -> Unit,
     onSetTextSize: (TextSizeOption) -> Unit,
     onSetLedDotMatrix: (Boolean) -> Unit
@@ -280,7 +271,7 @@ private fun TextControlTab(
 
     SettingToggleRow(
         title = "Running Text Active",
-        subtitle = "Scrolls continuously in portrait or landscape",
+        subtitle = "Scrolls continuously (defaults to landscape fullscreen)",
         checked = uiState.isRunningTextActive,
         onCheckedChange = { onToggleRunningText() }
     )
@@ -418,20 +409,11 @@ private fun TextControlTab(
         }
     }
 
-    SectionLabel("Scroll Speed")
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        ScrollSpeed.entries.forEach { speed ->
-            SelectablePill(
-                label = speed.label,
-                selected = uiState.settings.scrollSpeed == speed,
-                onClick = { onSetScrollSpeed(speed) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
+    SpeedSliderControl(
+        title = "Scroll Speed",
+        speedLevel = uiState.settings.scrollSpeedLevel,
+        onSpeedChange = onSetScrollSpeedLevel
+    )
 
     if (editingPresetIndex != null) {
         AlertDialog(
@@ -533,7 +515,7 @@ private fun WhistleControlTab(
 private fun SafetyControlTab(
     uiState: RoadBeaconUiState,
     onSetAutoMaxBrightness: (Boolean) -> Unit,
-    onToggleLandscapeLock: () -> Unit
+    onToggleFullscreenOrientation: () -> Unit
 ) {
     SettingToggleRow(
         title = "Auto-Max Screen Brightness",
@@ -542,12 +524,14 @@ private fun SafetyControlTab(
         onCheckedChange = onSetAutoMaxBrightness
     )
 
-    SettingToggleRow(
-        title = "Landscape Orientation Lock",
-        subtitle = "Locks screen sideways for maximum roadside banner readability.",
-        checked = uiState.isLandscapeLocked,
-        onCheckedChange = { onToggleLandscapeLock() }
-    )
+    if (uiState.isAnyVisualActive) {
+        SettingToggleRow(
+            title = "Fullscreen Landscape Mode",
+            subtitle = "Defaults to landscape in fullscreen and automatically returns to portrait on the main menu.",
+            checked = uiState.isFullscreenLandscape,
+            onCheckedChange = { onToggleFullscreenOrientation() }
+        )
+    }
 
     HorizontalDivider(color = RoadBeaconPalette.BorderSubtle)
 
@@ -565,13 +549,63 @@ private fun SafetyControlTab(
             fontSize = 14.sp
         )
         Text(
-            text = "• Keep Screen Awake stays on automatically while lights, text, or whistle are running.\n" +
+            text = "• Fullscreen automatically opens in Landscape and returns to Portrait when exiting to the Main Menu.\n" +
+                "• Keep Screen Awake stays on automatically while lights, text, or whistle are running.\n" +
                 "• Background Safety stops flashing lights, whistle audio, and restores volume/brightness whenever you leave the app.\n" +
                 "• Zero camera or microphone permissions required.",
             fontSize = 12.sp,
             color = RoadBeaconPalette.TextSecondary,
             lineHeight = 18.sp
         )
+    }
+}
+
+@Composable
+fun SpeedSliderControl(
+    title: String,
+    speedLevel: Float,
+    onSpeedChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SectionLabel(title)
+            Text(
+                text = SpeedScale.labelFor(speedLevel).uppercase(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = RoadBeaconPalette.TrafficAmber
+            )
+        }
+        Slider(
+            value = speedLevel,
+            onValueChange = onSpeedChange,
+            valueRange = 0f..1f,
+            colors = SliderDefaults.colors(
+                thumbColor = RoadBeaconPalette.TrafficAmber,
+                activeTrackColor = RoadBeaconPalette.TrafficAmber,
+                inactiveTrackColor = RoadBeaconPalette.BorderSubtle
+            )
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Very Slow",
+                fontSize = 11.sp,
+                color = RoadBeaconPalette.TextSecondary
+            )
+            Text(
+                text = "Very Fast",
+                fontSize = 11.sp,
+                color = RoadBeaconPalette.TextSecondary
+            )
+        }
     }
 }
 
