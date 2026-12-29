@@ -1,5 +1,8 @@
 package com.roadbeacon.app.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,100 +16,111 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import com.roadbeacon.app.engine.LedDotMatrixEngine
 import com.roadbeacon.app.model.SpeedScale
 import com.roadbeacon.app.model.TextSizeOption
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 
 /**
- * 5x7 dot-matrix bitmap font covering A-Z, 0-9, and common road-safety punctuation.
- * Each row is a 5-bit mask (MSB = leftmost column).
+ * Dynamic on-device rasterizer that converts any Android keyboard emoji or Unicode symbol
+ * not in the curated sprite table into a vibrant 9x9 RGB LED dot-matrix glyph.
  */
-private object DotMatrixFont5x7 {
-    const val GLYPH_WIDTH = 5
-    const val GLYPH_HEIGHT = 7
-    const val CHAR_SPACING = 2
+private object AndroidEmojiDotRasterizer {
+    private const val GRID_SIZE = LedDotMatrixEngine.MATRIX_ROWS
+    private const val CELL_PX = 4
+    private const val BITMAP_SIZE = GRID_SIZE * CELL_PX // 36x36 supersampled grid
 
-    private val glyphs: Map<Char, IntArray> = mapOf(
-        ' ' to intArrayOf(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00),
-        'A' to intArrayOf(0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
-        'B' to intArrayOf(0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E),
-        'C' to intArrayOf(0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E),
-        'D' to intArrayOf(0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C),
-        'E' to intArrayOf(0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F),
-        'F' to intArrayOf(0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10),
-        'G' to intArrayOf(0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F),
-        'H' to intArrayOf(0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
-        'I' to intArrayOf(0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E),
-        'J' to intArrayOf(0x07, 0x02, 0x02, 0x02, 0x12, 0x12, 0x0C),
-        'K' to intArrayOf(0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11),
-        'L' to intArrayOf(0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F),
-        'M' to intArrayOf(0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11),
-        'N' to intArrayOf(0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11),
-        'O' to intArrayOf(0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
-        'P' to intArrayOf(0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10),
-        'Q' to intArrayOf(0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D),
-        'R' to intArrayOf(0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11),
-        'S' to intArrayOf(0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E),
-        'T' to intArrayOf(0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04),
-        'U' to intArrayOf(0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
-        'V' to intArrayOf(0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04),
-        'W' to intArrayOf(0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11),
-        'X' to intArrayOf(0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11),
-        'Y' to intArrayOf(0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04),
-        'Z' to intArrayOf(0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F),
-        '0' to intArrayOf(0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E),
-        '1' to intArrayOf(0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E),
-        '2' to intArrayOf(0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F),
-        '3' to intArrayOf(0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E),
-        '4' to intArrayOf(0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02),
-        '5' to intArrayOf(0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E),
-        '6' to intArrayOf(0x0E, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x0E),
-        '7' to intArrayOf(0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08),
-        '8' to intArrayOf(0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E),
-        '9' to intArrayOf(0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C),
-        '-' to intArrayOf(0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00),
-        '!' to intArrayOf(0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04),
-        '?' to intArrayOf(0x0E, 0x11, 0x01, 0x06, 0x04, 0x00, 0x04),
-        '.' to intArrayOf(0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C),
-        ',' to intArrayOf(0x00, 0x00, 0x00, 0x00, 0x04, 0x04, 0x08),
-        ':' to intArrayOf(0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00),
-        '/' to intArrayOf(0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10),
-        '+' to intArrayOf(0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00),
-        '&' to intArrayOf(0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D),
-        '<' to intArrayOf(0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02),
-        '>' to intArrayOf(0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08)
-    )
+    fun rasterize(grapheme: String): List<IntArray>? {
+        if (grapheme.isBlank()) return null
 
-    private val fallbackGlyph = intArrayOf(0x1F, 0x11, 0x15, 0x15, 0x15, 0x11, 0x1F)
+        val bitmap = Bitmap.createBitmap(BITMAP_SIZE, BITMAP_SIZE, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = android.graphics.Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.WHITE
+                textSize = BITMAP_SIZE * 0.76f
+                textAlign = Paint.Align.CENTER
+            }
+            val metrics = paint.fontMetrics
+            val baseline = BITMAP_SIZE / 2f - (metrics.ascent + metrics.descent) / 2f
+            canvas.drawText(grapheme, BITMAP_SIZE / 2f, baseline, paint)
 
-    fun buildColumns(text: String): List<Int> {
-        val clean = text.uppercase().ifBlank { "STOP" }
-        val columns = ArrayList<Int>(clean.length * (GLYPH_WIDTH + CHAR_SPACING) + 8)
-        for (ch in clean) {
-            val rows = glyphs[ch] ?: fallbackGlyph
-            for (bit in (GLYPH_WIDTH - 1) downTo 0) {
-                var colMask = 0
-                for (r in 0 until GLYPH_HEIGHT) {
-                    if ((rows[r] and (1 shl bit)) != 0) {
-                        colMask = colMask or (1 shl r)
+            val rawCols = Array(GRID_SIZE) { IntArray(GRID_SIZE) }
+            var firstNonEmpty = GRID_SIZE
+            var lastNonEmpty = -1
+
+            for (gx in 0 until GRID_SIZE) {
+                var colHasLit = false
+                for (gy in 0 until GRID_SIZE) {
+                    var sumR = 0L
+                    var sumG = 0L
+                    var sumB = 0L
+                    var sumA = 0L
+                    var litCount = 0
+
+                    val startX = gx * CELL_PX
+                    val startY = gy * CELL_PX
+                    for (py in startY until startY + CELL_PX) {
+                        for (px in startX until startX + CELL_PX) {
+                            val pixel = bitmap.getPixel(px, py)
+                            val a = AndroidColor.alpha(pixel)
+                            if (a >= 56) {
+                                sumR += AndroidColor.red(pixel) * a
+                                sumG += AndroidColor.green(pixel) * a
+                                sumB += AndroidColor.blue(pixel) * a
+                                sumA += a
+                                litCount++
+                            }
+                        }
+                    }
+
+                    // Light LED diode if at least ~25% of the supersampled cell is covered
+                    if (litCount >= 4 && sumA > 0L) {
+                        var r = (sumR / sumA).toInt()
+                        var g = (sumG / sumA).toInt()
+                        var b = (sumB / sumA).toInt()
+
+                        // Gently lift very dark outlines so emojis remain readable on black LED backing
+                        val peak = max(r, max(g, b))
+                        if (peak < 75) {
+                            val lift = 75 - peak
+                            r = (r + lift).coerceAtMost(255)
+                            g = (g + lift).coerceAtMost(255)
+                            b = (b + lift).coerceAtMost(255)
+                        }
+
+                        rawCols[gx][gy] = AndroidColor.rgb(r, g, b)
+                        colHasLit = true
                     }
                 }
-                columns.add(colMask)
+                if (colHasLit) {
+                    if (gx < firstNonEmpty) firstNonEmpty = gx
+                    if (gx > lastNonEmpty) lastNonEmpty = gx
+                }
             }
-            repeat(CHAR_SPACING) { columns.add(0) }
+
+            if (lastNonEmpty < firstNonEmpty) return null
+            val trimmed = ArrayList<IntArray>(lastNonEmpty - firstNonEmpty + 1)
+            for (c in firstNonEmpty..lastNonEmpty) {
+                trimmed.add(rawCols[c])
+            }
+            return trimmed
+        } catch (_: Throwable) {
+            return null
+        } finally {
+            bitmap.recycle()
         }
-        // Extra blank columns between repeating marquee loops
-        repeat(8) { columns.add(0) }
-        return columns
     }
 }
 
 /**
- * Hardware-style LED dot-matrix marquee canvas with unlit diode grid, glowing halos,
- * and smooth continuous horizontal scrolling.
+ * Hardware-style RGB LED dot-matrix marquee canvas supporting full ASCII text and
+ * vibrant multi-color emojis over an unlit diode matrix with smooth continuous scrolling.
  */
 @Composable
 fun LedDotMatrixCanvas(
@@ -116,7 +130,15 @@ fun LedDotMatrixCanvas(
     textSize: TextSizeOption,
     modifier: Modifier = Modifier
 ) {
-    val columns = remember(text) { DotMatrixFont5x7.buildColumns(text) }
+    val textColorArgb = color.toArgb()
+    val columns = remember(text, textColorArgb) {
+        LedDotMatrixEngine.buildMatrixColumns(
+            text = text,
+            textColorArgb = textColorArgb,
+            fallbackRasterizer = AndroidEmojiDotRasterizer::rasterize
+        )
+    }
+
     val density = LocalDensity.current
     val speedPxPerSec = with(density) { SpeedScale.scrollDpPerSecond(scrollSpeedLevel) * density.density }
 
@@ -132,9 +154,8 @@ fun LedDotMatrixCanvas(
         }
     }
 
-    val glowColor = remember(color) { color.copy(alpha = 0.28f) }
-    val hotCoreColor = remember(color) { Color.White.copy(alpha = 0.55f) }
     val unlitDotColor = remember { Color(0xFF1A1E24) }
+    val hotCoreColor = remember { Color.White.copy(alpha = 0.48f) }
 
     Canvas(
         modifier = modifier
@@ -143,9 +164,9 @@ fun LedDotMatrixCanvas(
     ) {
         if (size.width <= 0f || size.height <= 0f || columns.isEmpty()) return@Canvas
 
-        // Fit 7 LED rows vertically inside the available area, scaled by TextSizeOption
-        val basePitch = (size.height * 0.72f) / DotMatrixFont5x7.GLYPH_HEIGHT
-        val pitch = min(basePitch * textSize.ledDotScale, (size.height * 0.90f) / DotMatrixFont5x7.GLYPH_HEIGHT)
+        val rows = LedDotMatrixEngine.MATRIX_ROWS
+        val basePitch = (size.height * 0.78f) / rows
+        val pitch = min(basePitch * textSize.ledDotScale, (size.height * 0.94f) / rows)
             .coerceAtLeast(6f)
         val dotRadius = pitch * 0.37f
         val glowRadius = pitch * 0.56f
@@ -153,7 +174,7 @@ fun LedDotMatrixCanvas(
         val totalMessageWidth = (columns.size * pitch).coerceAtLeast(pitch)
         val wrappedScroll = scrollOffsetPx % totalMessageWidth
 
-        val gridHeight = DotMatrixFont5x7.GLYPH_HEIGHT * pitch
+        val gridHeight = rows * pitch
         val topOffset = (size.height - gridHeight) / 2f + pitch * 0.5f
 
         val visibleCols = ceil(size.width / pitch).toInt() + 2
@@ -165,19 +186,20 @@ fun LedDotMatrixCanvas(
             if (cx < -pitch || cx > size.width + pitch) continue
 
             val msgCol = ((firstColIndex + screenCol) % columns.size + columns.size) % columns.size
-            val mask = columns[msgCol]
+            val colColors = columns[msgCol]
 
-            for (row in 0 until DotMatrixFont5x7.GLYPH_HEIGHT) {
+            for (row in 0 until rows) {
                 val cy = topOffset + row * pitch
                 val center = Offset(cx, cy)
-                val isLit = (mask and (1 shl row)) != 0
+                val dotArgb = colColors[row]
 
-                if (isLit) {
-                    drawCircle(color = glowColor, radius = glowRadius, center = center)
-                    drawCircle(color = color, radius = dotRadius, center = center)
-                    drawCircle(color = hotCoreColor, radius = dotRadius * 0.42f, center = center)
+                if (dotArgb != 0) {
+                    val dotColor = Color(dotArgb)
+                    drawCircle(color = dotColor.copy(alpha = 0.28f), radius = glowRadius, center = center)
+                    drawCircle(color = dotColor, radius = dotRadius, center = center)
+                    drawCircle(color = hotCoreColor, radius = dotRadius * 0.38f, center = center)
                 } else {
-                    drawCircle(color = unlitDotColor, radius = dotRadius * 0.78f, center = center)
+                    drawCircle(color = unlitDotColor, radius = dotRadius * 0.76f, center = center)
                 }
             }
         }

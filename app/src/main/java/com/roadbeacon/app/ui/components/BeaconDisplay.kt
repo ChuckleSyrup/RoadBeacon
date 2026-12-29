@@ -2,7 +2,10 @@ package com.roadbeacon.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -54,33 +57,58 @@ fun rememberActiveBeaconStep(
 }
 
 /**
- * Full-screen flashing beacon light. Splits top/bottom seamlessly so dual-color
- * alternating patterns (Red/Orange, Police Red/Blue) resemble an emergency lightbar.
+ * Full-screen flashing beacon light.
+ * In landscape mode, dual-color modes (Police Red/Blue, Red/Orange Alt) split
+ * vertically Left | Right like a patrol car lightbar. In portrait mode, they
+ * split Top / Bottom.
  */
 @Composable
 fun BeaconFullScreenDisplay(
     step: BeaconStep,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(Color(step.topColorArgb))
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(Color(step.bottomColorArgb))
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isLandscape = maxWidth > maxHeight
+        if (isLandscape) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .weight(1f)
+                        .background(Color(step.topColorArgb))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .weight(1f)
+                        .background(Color(step.bottomColorArgb))
+                )
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(Color(step.topColorArgb))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(Color(step.bottomColorArgb))
+                )
+            }
+        }
     }
 }
 
 /**
  * Combined Lights + Running Text layout: top and bottom flashing beacon bars
  * framing a dark, high-contrast scrolling text band in the center.
+ * In landscape mode, both beacon bars split vertically Left | Right so
+ * Police Red/Blue and Red/Orange strobes sweep left-right like a roof lightbar
+ * while keeping the center running text full-width.
  */
 @Composable
 fun BeaconFramedContainer(
@@ -88,30 +116,77 @@ fun BeaconFramedContainer(
     modifier: Modifier = Modifier,
     centerContent: @Composable () -> Unit
 ) {
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.22f)
-                .background(Color(step.topColorArgb))
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.56f)
-                .background(Color.Black)
-        ) {
-            centerContent()
+        val isLandscape = maxWidth > maxHeight
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (isLandscape) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.22f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .weight(1f)
+                            .background(Color(step.topColorArgb))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .weight(1f)
+                            .background(Color(step.bottomColorArgb))
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.22f)
+                        .background(Color(step.topColorArgb))
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.56f)
+                    .background(Color.Black)
+            ) {
+                centerContent()
+            }
+
+            if (isLandscape) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.22f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .weight(1f)
+                            .background(Color(step.topColorArgb))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .weight(1f)
+                            .background(Color(step.bottomColorArgb))
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.22f)
+                        .background(Color(step.bottomColorArgb))
+                )
+            }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.22f)
-                .background(Color(step.bottomColorArgb))
-        )
     }
 }

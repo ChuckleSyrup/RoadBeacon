@@ -73,9 +73,9 @@ object SpeedScale {
     private const val FLASH_SLOWEST_MULTIPLIER = 2.6f
     private const val FLASH_FASTEST_MULTIPLIER = 0.30f
 
-    // Text marquee speed in dp/sec: 45 dp/s (Very Slow) -> ~140 dp/s (Mid) -> 420 dp/s (Very Fast)
+    // Text marquee speed in dp/sec: 45 dp/s (Very Slow) -> ~217 dp/s (Mid) -> 1050 dp/s (Very Fast)
     private const val SCROLL_SLOWEST_DP_PER_SEC = 45f
-    private const val SCROLL_FASTEST_DP_PER_SEC = 420f
+    private const val SCROLL_FASTEST_DP_PER_SEC = 1050f
 
     fun clamp(level: Float): Float = level.coerceIn(0f, 1f)
 
@@ -185,12 +185,18 @@ object PresetManager {
             .filter { it.isNotEmpty() }
     }
 
-    fun sanitize(text: String): String =
-        text.replace(DELIMITER, " ")
+    fun sanitize(text: String): String {
+        val cleaned = text.replace(DELIMITER, " ")
             .replace("\n", " ")
             .replace("\r", " ")
             .trim()
             .take(MAX_LENGTH)
+        return if (cleaned.isNotEmpty() && Character.isHighSurrogate(cleaned.last())) {
+            cleaned.dropLast(1)
+        } else {
+            cleaned
+        }
+    }
 
     fun addPreset(current: List<String>, rawText: String): List<String> {
         val clean = sanitize(rawText)
