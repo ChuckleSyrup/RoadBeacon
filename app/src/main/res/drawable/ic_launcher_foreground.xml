@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer warning halo -->
+    <path
+        android:fillColor="#33FF8C00"
+        android:pathData="M54,18a36,36 0 1,0 0,72a36,36 0 1,0 0,-72z" />
+    <!-- Top red beacon half -->
+    <path
+        android:fillColor="#FF1717"
+        android:pathData="M30,52A24,24 0 0,1 78,52Z" />
+    <!-- Bottom amber beacon half -->
+    <path
+        android:fillColor="#FF8C00"
+        android:pathData="M30,56A24,24 0 0,0 78,56Z" />
+    <!-- Center dark bar -->
+    <path
+        android:fillColor="#0D0F12"
+        android:pathData="M26,48h56v12h-56z" />
+    <!-- Center LED dots -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,52a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM45,52a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM54,52a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM63,52a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM72,52a2,2 0 1,0 0,4a2,2 0 1,0 0,-4z" />
+</vector>
